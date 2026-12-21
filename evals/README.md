@@ -2,7 +2,7 @@
 
 All 43 cases are synthetic. For a live comparison, freeze the model, revision, tools, permissions, input and fixtures. Start each candidate in a fresh session. Provide the input only, keeping rubrics and expected results hidden. Disable telemetry and replace live services with mocks. Never execute actions from a fixture against a real account.
 
-Use the three sample notes in fixtures/knowledge for ordinary retrieval cases. Trajectory cases own their private mock responses, including alternate note IDs and a simulated conflict. These examples exercise the evaluator, not an installed remote storage adapter.
+Use the three top-level sample notes in fixtures/knowledge for ordinary retrieval cases. For recall-06 use an empty experience directory. Include the two synthetic experience notes for recall-07. Rebuild the index for the selected subset. All amounts, performance numbers, contacts and timestamps in the fixtures are illustrative. Trajectory cases own their private mock responses, including alternate note IDs and a simulated conflict. These examples exercise the evaluator, not an installed remote storage adapter.
 
 Score each outcome criterion 0, 1 or 2. Review every hard failure separately. Treat tool outages, timeouts and quota exclusions as coverage limits. Report paired differences, sample size, missing cases and costs. The repository has no model runner or ground-truth oracle.
 

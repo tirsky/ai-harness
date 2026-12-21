@@ -4,7 +4,7 @@
 
 Keep the same working notes and reusable skills when switching between Codex, Claude Code and Antigravity. Your private notes live outside this checkout. You can use all 12 skills without a database, third-party Python packages, a GitHub login for the runtime or an always-on server.
 
-**Preview 0.1.0** · macOS and Linux · Python 3.11+ · Metrics off by default
+**Preview 0.2.0** · macOS and Linux · Python 3.11+ · Metrics off by default
 
 ## Try it
 
@@ -64,7 +64,24 @@ Add your own user skills in the client’s normal skill directory under differen
 | Review evidence | aih-research, aih-scientific-review, aih-science-communication |
 | Learn or plan | aih-active-recall, aih-job-analysis, aih-actionable-digest |
 
-These are instructions. An agent can miss them. The improvement skill only proposes a test and never rewrites your configuration.
+These are instructions. An agent can miss them. The improvement skill checks readiness for human review. It never rewrites your configuration.
+
+## Private knowledge and multiple machines
+
+Keep the data root outside all Git checkouts. Use a separate OS account for another harness. Keep the same client home paths for uninstall. The installer will stop on a known conflicting integration. Existing unindexed notes are preserved. Add [metadata](evals/fixtures/knowledge/search-quality.md) before indexing older notes. Use a JSON object or YAML keys with one JSON value per line. Review any manual edits, then run the following commands.
+
+```bash
+python3 scripts/knowledge.py index
+python3 scripts/knowledge.py check
+```
+
+For normal saves, [aih-save-useful](skills/aih-save-useful/SKILL.md) checks the original digest before writing and updates the derived catalog. Local commands serialize writers and replace each file atomically. After an interruption check the index and rebuild it if necessary.
+
+**Optional sync** requires Git and authenticated GitHub CLI. Run the command on each machine to exchange the entire reviewed private workspace. It includes Markdown under context/ and knowledge/, the index and supported files in assets/ (PNG, JPG, SVG, WebP, PDF). Do not include secrets. The dedicated private repository must already exist. The first sync creates its workspace branch. Each push commits notes and index together. Resolve competing edits and deletions manually. No background upload.
+
+```bash
+python3 scripts/knowledge.py sync OWNER/PRIVATE_REPO
+```
 
 ## Optional counters
 
@@ -75,11 +92,18 @@ python3 scripts/metrics.py report --json
 python3 install.py --metrics off
 ```
 
-Enabling metrics applies across projects for selected clients under this account. Agents can report a checked, failed, blocked or unverified task. A stopped turn does not establish task success. Missing observations are unknown. Counts are separate. The seven-day window ends at report time in UTC. Use the [review prompt](templates/weekly-review.md) with your preferred assistant. See the [example](examples/weekly.md).
+Metrics cover all projects under this account for selected clients. Agents can self-report one result with a primary skill, error category and harness revision. A stopped turn does not establish success. Missing usage is unknown. Weekly Review reports the previous full week and the current partial week from Sunday 09:00 UTC. It rebuilds SQLite in memory. See the [review prompt](templates/weekly-review.md) and [fictional interpretation](examples/weekly.md). All demonstration numbers are synthetic.
 
-**Private GitHub mirror** is optional. Create your own separate private data repository with an initial commit and authenticate GitHub CLI. Run `python3 install.py --github OWNER/PRIVATE_REPO`. This enables local counters and copies new events to the default branch of that repository via one commit per event. Before each upload the client checks visibility and write access. No historical backfill. Failed uploads remain local. Only use this for low-volume personal work. Keep the data repository private.
+**Optional private mirror** requires authenticated GitHub CLI and a dedicated private repository with main and metrics branches. Create metrics before enabling it. Prefer an empty data branch. Keep it private. Run the following from this checkout. Each new event uses one commit on metrics. Retry pending uploads to the original destination with flush. Local-only events are never backfilled.
 
-To generate a weekly report there, copy [scripts/metrics.py](scripts/metrics.py) to its root as `metrics.py` and [templates/weekly.yml](templates/weekly.yml) to `.github/workflows/weekly.yml`. Enable Actions with contents write permissions in that **private** repository. It writes `weekly.md` on Sundays or manual dispatch. This checkout's own CI only tests synthetic fixtures. No service receives notes, source code or transcripts from the counters. Your chosen AI client may still process files it reads.
+```bash
+python3 install.py --github OWNER/PRIVATE_REPO
+python3 scripts/metrics.py flush
+```
+
+To automate the review, copy [scripts/metrics.py](scripts/metrics.py) to the same path on private main and [templates/weekly.yml](templates/weekly.yml) to .github/workflows/weekly.yml there. Allow Actions to write contents. The job updates weekly.json and weekly.md on metrics daily at 08:43 UTC, after matching main validation or on manual dispatch. Point your assistant to the private metrics branch and check the actual cutoff.
+
+Optional repository variables AIH_PROJECT (OWNER/PROJECT) and AIH_WORKFLOW (default ci.yml) select one readable project's main commits, closed PRs and CI. Use a workflow readable by the job token. Without AIH_PROJECT no project metadata is collected. Zero counts without coverage do not prove inactivity. Last 15 days of metadata are refreshed in daily JSONL files. Old local events remain readable. To migrate a 0.1 mirror, copy reviewed events to metrics and install the updated workflow.
 
 ## Maintenance
 

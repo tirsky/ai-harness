@@ -127,7 +127,51 @@ class InstallTest(unittest.TestCase):
         git("commit", "-qm", "new")
         subprocess.run(command, cwd=dst, env=self.env, check=True, capture_output=True)
         self.assertEqual((dst / "revision").read_text(), "second")
+        subprocess.run(["git", "remote", "set-url", "origin", str(self.home / "changed")],
+                       cwd=dst, env=self.env, check=True)
+        changed = subprocess.run(command, cwd=dst, env=self.env, capture_output=True)
+        self.assertIn(b"Origin changed", changed.stderr)
+        subprocess.run(["git", "remote", "set-url", "origin", str(src)], cwd=dst, env=self.env, check=True)
         (dst / "revision").write_text("keep local")
         result = subprocess.run(command, cwd=dst, env=self.env, capture_output=True)
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual((dst / "revision").read_text(), "keep local")
+
+    def test_missing_catalog_changed_home_and_off(self):
+        self.setup_cli("--metrics", "off")
+        self.assertFalse(self.codex.exists())
+        self.setup_cli("--metrics", "local")
+        (self.data / "knowledge/INDEX.yml").unlink()
+        (self.data / "knowledge").rmdir()
+        self.setup_cli("--doctor", ok=False)
+        self.env["CODEX_HOME"] = str(self.home / "other")
+        self.setup_cli("--uninstall", ok=False)
+        self.assertTrue((self.data / "install.json").exists())
+
+    def test_overlap_and_other_repository(self):
+        self.codex.mkdir()
+        rules = self.codex / "AGENTS.md"
+        rules.write_text("<!-- separate-ai-harness -->")
+        self.setup_cli(ok=False)
+        rules.unlink()
+        project = self.home / "example"
+        (project / ".git").mkdir(parents=True)
+        self.env["AI_HARNESS_HOME"] = str(project / "private")
+        self.setup_cli(ok=False)
+        self.assertFalse((project / "private").exists())
+
+    def test_task_and_duplicate_stop(self):
+        self.setup_cli("--metrics", "local")
+        def invoke(*args, event=None):
+            subprocess.run([sys.executable, "-I", str(ROOT / "scripts/metrics.py"), *args],
+                           env=self.env, cwd=self.home, text=True, input=json.dumps(event),
+                           check=True, capture_output=True)
+        invoke("task", "checked", "--skill", "aih-recall", "--error", "quota")
+        for _ in range(2):
+            invoke("hook", "codex", "ai-harness-managed",
+                   event=dict(hook_event_name="Stop", session_id="s", turn_id="t"))
+        rows = [json.loads(p.read_text()) for p in (self.data / "events").glob("*.json")]
+        self.assertEqual(len(rows), 2)
+        task = next(x for x in rows if x["kind"] == "task")
+        self.assertEqual(set(task), {"kind", "at", "error", "status", "revision", "skill"})
+        self.assertEqual((task["skill"], task["error"]), ("recall", "quota"))

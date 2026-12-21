@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased · 0.1.0 preview
+## Unreleased · 0.2.0 preview
+
+- Restore task routing, structured note metadata, read-only readiness checks and an indexed local catalog.
+- Add explicit private workspace sync with conflict detection and a separate metrics branch.
+- Track skill, revision and error category. Deduplicate Codex stops and retry queued uploads with flush.
+- Restore two weekly windows, optional repository metadata and in-memory SQLite aggregation.
+- For upgrades, review metadata and branch setup in README before enabling synchronization.
+
+## 0.1.0 preview
 
 - Share twelve Markdown skills and a private notes directory across selected agents.
 - Install, inspect, update and disconnect Codex, Claude Code and Antigravity integrations.

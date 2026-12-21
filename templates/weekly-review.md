@@ -1,5 +1,7 @@
 # Weekly review prompt
 
-Read the most recent seven-day report I provide. Use only explicitly available, approved evidence. Identify the exact period, completed outcomes and blockers. Distinguish task self-reports, tool stops, infrastructure failures and acceptance checks. Show denominators, missing observations and sample size. Compare only matched periods and similar work. Do not infer improved productivity from turn counts or token use.
+Read weekly.json from the authorized private metrics branch or a local report I provide. Pin the branch revision when available. Report through_utc, exact bounds of current and previous, missing coverage and invalid_event_files. Weeks start Sunday at 09:00 UTC. Identify any gap to the requested interval. Never compare a partial week to a full week as if they were equal.
 
-Return a short summary with at most three next actions and one experiment that could disprove a suspected improvement. Do not edit notes, send data or modify settings.
+Separate self-reported tasks, errors including recovered failures, primary skills and harness revisions from Codex turns, observed requests, request errors, usage coverage and tokens. Keep Antigravity and Claude observations separate. Show project commits, PRs, CI and reruns only with confirmed coverage. Do not count maintenance commits in the metrics branch as progress.
+
+Use only approved evidence. Distinguish completed outcomes from activity. Do not infer acceptance or productivity from stop counts. Give at most three justified next actions and one experiment to test a suspected improvement. Do not edit notes, report this review as a task or change settings.

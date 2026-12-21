@@ -1,22 +1,56 @@
-name: Weekly metrics
-on:
+name: Harness metrics
+"on":
+  workflow_run:
+    workflows: ["Tests", "Validate harness"]
+    types: [completed]
+    branches: [main]
   schedule:
-    - cron: "17 8 * * 0"
+    - cron: "43 8 * * *"
   workflow_dispatch:
+
 permissions:
   contents: write
+  pull-requests: read
+  actions: read
+
+concurrency:
+  group: harness-metrics
+  cancel-in-progress: false
+
 jobs:
-  report:
-    if: github.event.repository.private
+  aggregate:
+    if: github.event.repository.private && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: |
-          python3 -I metrics.py report --events events > weekly.md
-          cat weekly.md >> "$GITHUB_STEP_SUMMARY"
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: metrics
+          path: data
+      - name: Aggregate metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROJECT: ${{ vars.AIH_PROJECT }}
+          WORKFLOW: ${{ vars.AIH_WORKFLOW || 'ci.yml' }}
+        run: |
+          test -z "$(find data -type l -print -quit)"
+          opts=()
+          if [[ -n "$PROJECT" ]]; then opts=(--collect "$PROJECT" --workflow "$WORKFLOW"); fi
+          python3 -I scripts/metrics.py report --events data/events --json --markdown data/weekly.md "${opts[@]}" > data/weekly.json
+      - name: Publish on metrics only
+        working-directory: data
+        run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add weekly.md
+          git add weekly.json weekly.md
+          if [ -d github ]; then git add github; fi
           git diff --cached --quiet && exit 0
-          git commit -m "Refresh private seven-day summary"
-          git push || (git pull --rebase && git push)
+          git commit -m "Refresh harness metrics"
+          for attempt in 1 2 3; do
+            git push origin HEAD:metrics && exit 0
+            git pull --rebase origin metrics
+          done
+          exit 1

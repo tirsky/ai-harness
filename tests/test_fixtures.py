@@ -2,11 +2,16 @@ import json
 import unittest
 from pathlib import Path
 
+from scripts.validate import validate
+from scripts.knowledge import catalog
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class FixtureTest(unittest.TestCase):
     def test_skills_and_notes(self):
+        self.assertEqual(validate(), 43)
+        catalog(ROOT / "evals/fixtures")
         cases = [json.loads(line) for line in (ROOT / "evals/cases.jsonl").read_text().splitlines()]
         self.assertEqual(len({c["id"] for c in cases}), len(cases))
         skills = {p.parent.name for p in (ROOT / "skills").glob("*/SKILL.md")}

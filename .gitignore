@@ -18,3 +18,7 @@ __pycache__/
 /evals/results/
 *.sqlite*
 .DS_Store
+/outbox/
+/workspace.json
+/.catalog.lock
+/github/

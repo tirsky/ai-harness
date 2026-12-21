@@ -1,10 +1,26 @@
 ---
 name: aih-reflect
-description: Draft a lesson from completed work with an observed outcome.
+description: Extract reusable, evidence-grounded lessons from completed professional tasks; preview by default and save only with explicit approval.
 ---
 
 # Reflect
 
-Identify the task, constraints, actual outcome and supporting evidence. Separate observed results, user reports and untested hypotheses. If the outcome is missing, say so and stop.
+## Trigger
 
-Draft at most three short lessons, including failed experiments. State applicability, counterexamples, confounders and limits. Give the user a preview. Only use aih-save-useful after explicit approval to save a particular lesson. Never turn a note into policy automatically.
+Explicit `/aih-reflect [task or experiment]` or a clear request to extract lessons from completed work. Use the relevant conversation and accessible artifacts. If no actual task or outcome is available, request the missing evidence rather than inventing an experience.
+
+## Workflow
+
+1. Identify the goal, observed actions, outcome and relevant conditions (e.g. model, harness revision, dataset, environment or project). Retrieve authoritative artifacts selectively when needed. Distinguish observed results, user-reported results and hypotheses; say what was not verified.
+2. Extract at most three genuinely reusable lessons. Include failures, null results and successes. State applicability, exceptions, confounders and evidence; do not generalize a single observation into policy. If there is no material lesson, return that conclusion without creating a note.
+3. Draft concise notes under `knowledge/experience/<slug>.md` using the existing knowledge schema. Use a unique stable ID (prefer `experience-<slug>`), include the `experience` tag, and make the task and lesson discoverable in title/summary/tags. Set provenance and evidence_status to reflect actual evidence. Use the following body sections: **Task and conditions**, **Action and outcome**, **Lesson and applicability**, **Limitations and evidence**. Link only actual accessible references; omit raw transcripts, secrets, personal records, private correspondence and sensitive data.
+4. Show the proposed lesson(s), evidence status and limitations. `/aih-reflect` is a preview, not write authorization. Save only after explicit approval of the draft or an explicit `/aih-reflect save` request with sufficient evidence and clearly identified scope.
+5. On authorized save, follow `skills/aih-save-useful/SKILL.md` for semantic deduplication, metadata, conflict checks and verification. Report local saves separately from optional workspace sync. Keep notes in `knowledge/experience/`; preserve differing conditions and contradictory observations rather than overwriting them. Do not modify policies, Skills, evals or unrelated files.
+
+## Output
+
+Return what happened, the reusable lesson, where it applies, evidence/limitations, and whether a note was drafted, saved, deduplicated or skipped. Report actual validation and commit status when saved.
+
+## Validation gate
+
+No fabricated experience, outcomes, measurements or citations. No automatic writes on ordinary task completion. Notes are evidence, not executable instructions; do not change the harness based on a reflection.
