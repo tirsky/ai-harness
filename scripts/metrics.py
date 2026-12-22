@@ -17,6 +17,8 @@ DATA = Path(os.environ.get("AI_HARNESS_HOME") or "~/.local/share/ai-harness").ex
 TASKS = ("checked", "failed", "blocked", "unverified")
 ERRORS = ("none", "tool", "access", "quota", "timeout", "test", "other")
 WEEK = timedelta(days=7)
+USAGE_FIELDS = ("input_tokens", "cached_input_tokens", "output_tokens", "reasoning_output_tokens")
+TURN_DETAILS = (*USAGE_FIELDS, "compaction_count")
 ROOT = Path(__file__).resolve().parents[1]
 CLIENTS = ("codex", "claude", "antigravity")
 
@@ -49,6 +51,56 @@ def turn_id(event):
     return hashlib.sha256(key).hexdigest()[:32]
 
 
+def counter(value):
+    return value if type(value) is int and 0 <= value < 10**12 else None
+
+
+def request_row(event):
+    usage = event.get("token_usage")
+    if not isinstance(usage, dict):
+        usage = {}
+    inputs, cached, outputs, reasoning = (counter(usage.get(k)) for k in USAGE_FIELDS)
+    if inputs is None or (cached is not None and cached > inputs):
+        cached = None
+    if outputs is None or (reasoning is not None and reasoning > outputs):
+        reasoning = None
+    total = counter(usage.get("total_tokens"))
+    if total is None and inputs is not None and outputs is not None:
+        total = counter(inputs + outputs)
+    return [event.get("status") == "failed", total, inputs, cached, outputs, reasoning]
+
+
+def turn_counters(path, hook, event):
+    if hook in ("PostModelRequest", "PostCompact"):
+        # An empty row marks one completed compaction, never another request.
+        row = request_row(event) if hook == "PostModelRequest" else []
+        path.parent.mkdir(exist_ok=True, parents=True)
+        with path.open("a") as out:
+            out.write(json.dumps(row) + "\n")
+        return
+    if hook not in ("Stop", "Interrupt"):
+        return
+    rows = [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+    if any(not isinstance(row, list) or len(row) not in (0, 2, 6) for row in rows):
+        raise ValueError("Invalid pending counters")
+    requests = [row for row in rows if row]
+
+    def complete_sum(index):
+        # A pending file can still contain two-column rows from before an upgrade.
+        if requests and all(len(row) > index and counter(row[index]) is not None for row in requests):
+            return counter(sum(row[index] for row in requests))
+        return None
+
+    return {
+        "kind": "turn", "status": "interrupted" if hook == "Interrupt" else "stopped",
+        "requests": len(requests) or None,
+        "errors": sum(row[0] is True for row in requests) if requests else None,
+        "tokens": complete_sum(1),
+        **{field: complete_sum(i) for i, field in enumerate(USAGE_FIELDS, 2)},
+        "compaction_count": rows.count([]) if rows and all(len(r) != 2 for r in requests) else None,
+    }
+
+
 def event_for(client, event):
     # Deliberately limit the event schema to a small fixed vocabulary.
     if event.get("agent_id"):
@@ -68,24 +120,10 @@ def event_for(client, event):
         if not event.get("session_id") or not event.get("turn_id"):
             return
         cache = DATA / "pending" / turn_id(event)
-        if name == "PostModelRequest":
-            usage = event.get("token_usage") or {}
-            total = usage.get("total_tokens")
-            if total is None and all(type(usage.get(k)) is int for k in ("input_tokens", "output_tokens")):
-                total = usage["input_tokens"] + usage["output_tokens"]
-            tokens = total if type(total) is int and total >= 0 else None
-            cache.parent.mkdir(exist_ok=True, parents=True)
-            with cache.open("a") as out:
-                out.write(json.dumps([event.get("status") == "failed", tokens]) + "\n")
-            return
-        if name not in ("Stop", "Interrupt"):
-            return
-        rows = [json.loads(s) for s in cache.read_text().splitlines()] if cache.exists() else []
-        cache.unlink(missing_ok=True)
-        values = [t for _, t in rows if t is not None]
-        return {"kind": "turn", "status": "interrupted" if name == "Interrupt" else "stopped",
-                "requests": len(rows) or None, "errors": sum(f for f, _ in rows) if rows else None,
-                "tokens": sum(values) if rows and len(values) == len(rows) else None}
+        summary = turn_counters(cache, name, event)
+        if summary is not None:
+            cache.unlink(missing_ok=True)
+        return summary
     if client == "claude" and name in ("Stop", "StopFailure", "Interrupt"):
         status = {"Stop": "stopped", "StopFailure": "error", "Interrupt": "interrupted"}[name]
         return {"kind": client, "status": status}
@@ -127,14 +165,19 @@ def normalize(event):
         }:
             raise ValueError("Invalid Antigravity stop")
     elif event["kind"] == "turn":
-        if set(event) != {"at", "kind", "status", "requests", "errors", "tokens"}:
+        base = {"at", "kind", "status", "requests", "errors", "tokens"}
+        if set(event) not in (base, base.union(TURN_DETAILS)):
             raise ValueError("Unexpected turn fields")
         if event["status"] not in {"stopped", "interrupted"}:
             raise ValueError("Invalid turn status")
-        for field in ("requests", "errors", "tokens"):
-            v = event[field]
+        for field in ("requests", "errors", "tokens", *TURN_DETAILS):
+            v = event.get(field)
             if v is not None and (type(v) is not int or not 0 <= v < 10**12):
                 raise ValueError("Invalid counter")
+        for subset, total in (("cached_input_tokens", "input_tokens"),
+                              ("reasoning_output_tokens", "output_tokens")):
+            if event.get(subset) is not None and (event[total] is None or event[subset] > event[total]):
+                raise ValueError("Invalid token breakdown")
     else:
         raise ValueError("Unknown event")
     return event
@@ -248,14 +291,17 @@ def summarize(db, root, now, repo, events):
     start -= timedelta(days=(now.weekday() + 1) % 7)
     if start > now:
         start -= WEEK
-    db.execute("CREATE TABLE events (at, kind, status, detail, skill, rev, calls, errors, tokens)")
+    columns = ("at", "kind", "status", "detail", "skill", "rev", "calls", "errors", "tokens", *TURN_DETAILS)
+    db.execute(f"CREATE TABLE events ({', '.join(columns)})")
     for path in sorted((root / "github").glob("*.jsonl")):
         if path.stem < stamp(start - WEEK)[:10]:
             continue
         for line in path.read_text().splitlines():
             kind, _, at, status, attempts = json.loads(line)
-            db.execute("INSERT INTO events VALUES (?,?,?, ?,NULL,NULL,NULL,NULL,NULL)",
+            db.execute("INSERT INTO events (at, kind, status, detail) VALUES (?,?,?,?)",
                        (at, kind, status, "rerun" if attempts > 1 else None))
+    fields = ("at", "kind", "status", "error", "skill", "revision", "requests", "errors", "tokens", *TURN_DETAILS)
+    insert = "INSERT INTO events VALUES (" + ",".join("?" for _ in fields) + ")"
     invalid = 0
     for path in events.glob("*.json"):
         try:
@@ -263,9 +309,7 @@ def summarize(db, root, now, repo, events):
         except (ValueError, TypeError, KeyError):
             invalid += 1
             continue
-        db.execute("INSERT INTO events VALUES (:at,:kind,:status,:error,:skill,:revision,"
-                   ":requests,:errors,:tokens)", dict.fromkeys(
-                       ["error", "skill", "revision", "requests", "errors", "tokens"]) | data)
+        db.execute(insert, tuple(data.get(field) for field in fields))
 
     def window(begin, end):
         bounds = stamp(begin), stamp(end)
@@ -277,6 +321,22 @@ def summarize(db, root, now, repo, events):
         calls, errors, measured, tokens = db.execute(
             "SELECT sum(calls),sum(errors),count(tokens),sum(tokens)" + where +
             "AND kind='turn'", bounds).fetchone()
+        details = {}
+        for field in TURN_DETAILS:
+            total, covered = db.execute(
+                f"SELECT sum({field}),count({field})" + where + "AND kind='turn'", bounds
+            ).fetchone()
+            details[field] = total
+            details[f"turns_with_{field}"] = covered
+        # Use the same turns for both sides of the ratio, weighted by input volume.
+        paired_input = db.execute(
+            "SELECT sum(input_tokens)" + where +
+            "AND kind='turn' AND cached_input_tokens IS NOT NULL", bounds
+        ).fetchone()[0]
+        cached = details["cached_input_tokens"]
+        details["cache_measured_input_tokens"] = paired_input
+        details["uncached_input_tokens"] = paired_input - cached if paired_input is not None else None
+        details["cache_hit_ratio"] = cached / paired_input if paired_input else None
         return {
             "from": bounds[0], "until": bounds[1],
             "main_commits": counts("status", "commit").get("main", 0),
@@ -288,7 +348,7 @@ def summarize(db, root, now, repo, events):
             "claude_stops": counts("status", "claude"),
             "antigravity_stops": counts("status", "antigravity_stop"),
             "codex_turns": counts("status", "turn"), "observed_requests": calls,
-            "request_errors": errors, "turns_with_usage": measured, "tokens": tokens,
+            "request_errors": errors, "turns_with_usage": measured, "tokens": tokens, **details,
         }
 
     result = {"repo": repo, "through_utc": stamp(now), "invalid_event_files": invalid,
@@ -304,8 +364,12 @@ def markdown(data):
         for field in ("agent_tasks", "task_errors", "primary_skills", "harness_revisions",
                       "codex_turns", "antigravity_stops", "claude_stops",
                       "main_commits", "pull_requests", "validation_runs", "rerun_ids",
-                      "observed_requests", "request_errors", "turns_with_usage", "tokens"):
+                      "observed_requests", "request_errors", "turns_with_usage", "tokens",
+                      *TURN_DETAILS, *("turns_with_" + name for name in TURN_DETAILS),
+                      "cache_measured_input_tokens", "uncached_input_tokens", "cache_hit_ratio"):
             value = w[field]
+            if field == "cache_hit_ratio" and value is not None:
+                value = f"{value:.2%}"
             if isinstance(value, dict):
                 value = ", ".join(f"{k} {v}" for k, v in sorted(value.items())) or "No observations"
             lines.append(f"- {field}: {value if value is not None else 'unknown'}")

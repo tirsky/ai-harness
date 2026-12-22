@@ -94,6 +94,10 @@ python3 install.py --metrics off
 
 Metrics cover all projects under this account for selected clients. Agents can self-report one result with a primary skill, error category and harness revision. A stopped turn does not establish success. Missing usage is unknown. Weekly Review reports the previous full week and the current partial week from Sunday 09:00 UTC. It rebuilds SQLite in memory. See the [review prompt](templates/weekly-review.md) and [fictional interpretation](examples/weekly.md). All demonstration numbers are synthetic.
 
+Codex reports input, cached input, output and reasoning tokens when available. Reasoning is included in output. Each total covers only turns with complete observations for that counter (see `turns_with_*`). The cache hit ratio divides cached tokens by `cache_measured_input_tokens` across the same turns. Uncached input uses that same subset. Missing values and a ratio with zero input are unknown. Older events still contribute their original totals.
+
+Re-run the installer and review `PostCompact` in a new Codex session to count observed completed compactions. A zero means no events were observed and does not guarantee hook coverage. For an existing private mirror, update its copy of `scripts/metrics.py` before enabling the new hooks.
+
 **Optional private mirror** requires authenticated GitHub CLI and a dedicated private repository with main and metrics branches. Create metrics before enabling it. Prefer an empty data branch. Keep it private. Run the following from this checkout. Each new event uses one commit on metrics. Retry pending uploads to the original destination with flush. Local-only events are never backfilled.
 
 ```bash

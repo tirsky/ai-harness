@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scripts import metrics as m
+from scripts.metrics import turn_counters
 
 
 class MetricsTest(unittest.TestCase):
@@ -60,7 +61,9 @@ class MetricsTest(unittest.TestCase):
         m.event_for("codex", dict(base, status="failed", token_usage={"total_tokens": 5}))
         m.event_for("codex", dict(base, status="completed"))
         event = m.event_for("codex", dict(base, hook_event_name="Stop"))
-        self.assertEqual(event, dict(kind="turn", requests=2, errors=1, tokens=None, status="stopped"))
+        self.assertEqual(event, dict(kind="turn", requests=2, errors=1, tokens=None, status="stopped",
+                                     input_tokens=None, cached_input_tokens=None, output_tokens=None,
+                                     reasoning_output_tokens=None, compaction_count=0))
         self.assertIsNone(m.event_for("claude", dict(hook_event_name="Stop", agent_id="child")))
         self.assertIsNone(m.event_for("antigravity", dict(hookEventName="Stop", conversationId="a",
                                                          rootConversationId="b", fullyIdle=True)))
@@ -134,3 +137,68 @@ class MetricsTest(unittest.TestCase):
         self.assertIn(saved.name, gh.call_args.args[0])
         self.assertEqual(json.loads(gh.call_args.kwargs["payload"])["branch"], "metrics")
         self.assertFalse(list((self.root / "outbox").iterdir()))
+
+    def test_cache_coverage_weighting_and_legacy_turns(self):
+        base = dict(kind="turn", status="stopped", at="2026-12-21T10:00:00Z",
+                    requests=1, errors=0, tokens=15)
+        detailed = dict(base, input_tokens=10, cached_input_tokens=10, output_tokens=5,
+                        reasoning_output_tokens=2, compaction_count=0)
+        for i, event in enumerate([
+            base, detailed,
+            dict(detailed, tokens=95, input_tokens=90, cached_input_tokens=0, compaction_count=2),
+            dict(detailed, tokens=905, input_tokens=900, cached_input_tokens=None),
+            dict(detailed, cached_input_tokens=11),
+            dict(detailed, reasoning_output_tokens=6),
+            dict(detailed, compaction_count=True),
+            dict(detailed, text="private"),
+            dict(detailed, input_tokens=0, cached_input_tokens=0, tokens=5, at="2026-12-19T10:00:00Z"),
+        ]):
+            (self.events / f"{i}.json").write_text(json.dumps(event))
+        report = self.summary()
+        self.assertEqual(report["invalid_event_files"], 4)
+        week = report["current"]
+        self.assertEqual(week["tokens"], 1030)
+        self.assertEqual(week["input_tokens"], 1000)
+        self.assertEqual(week["turns_with_usage"], 4)
+        self.assertEqual(week["turns_with_input_tokens"], 3)
+        self.assertEqual(week["turns_with_cached_input_tokens"], 2)
+        self.assertEqual(week["cache_measured_input_tokens"], 100)
+        self.assertEqual(week["uncached_input_tokens"], 90)
+        self.assertEqual(week["cache_hit_ratio"], 0.1)
+        self.assertIn("cache_hit_ratio: 10.00%", m.markdown(report))
+        self.assertEqual(week["compaction_count"], 2)
+        self.assertEqual(week["turns_with_compaction_count"], 3)
+        self.assertIsNone(report["previous"]["cache_hit_ratio"])
+        self.assertEqual(report["previous"]["uncached_input_tokens"], 0)
+
+    def test_legacy_pending_and_malformed_usage(self):
+        path = self.root / "pending-test"
+        path.write_text("[false, 10]\n")
+        event = dict(token_usage=dict(input_tokens=10, cached_input_tokens=20,
+                                      output_tokens=2, reasoning_output_tokens="private"))
+        turn_counters(path, "PostModelRequest", event)
+        self.assertNotIn("private", path.read_text())
+        row = turn_counters(path, "Interrupt", {})
+        self.assertEqual(row["tokens"], 22)
+        self.assertIsNone(row["input_tokens"])
+        self.assertIsNone(row["compaction_count"])
+        path.unlink()
+        turn_counters(path, "PostModelRequest", event)
+        row = turn_counters(path, "Stop", {})
+        self.assertIsNone(row["cached_input_tokens"])
+        self.assertIsNone(row["reasoning_output_tokens"])
+        self.assertEqual(row["output_tokens"], 2)
+
+    def test_compaction_is_separate_from_requests(self):
+        path = self.root / "pending-test"
+        for _ in range(2):
+            turn_counters(path, "PostCompact", {"transcript": "private"})
+        self.assertIsNone(turn_counters(path, "Stop", {})["requests"])
+        for status in ("completed", "failed"):
+            turn_counters(path, "PostModelRequest", dict(status=status, token_usage=dict(
+                input_tokens=15, cached_input_tokens=9, output_tokens=4, reasoning_output_tokens=3)))
+        self.assertNotIn("private", path.read_text())
+        row = turn_counters(path, "Interrupt", {})
+        self.assertEqual(row, dict(kind="turn", status="interrupted", requests=2, errors=1,
+                                   tokens=38, input_tokens=30, cached_input_tokens=18,
+                                   output_tokens=8, reasoning_output_tokens=6, compaction_count=2))

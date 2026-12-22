@@ -25,7 +25,7 @@ CLIENTS = {
     "claude": (CLAUDE / "CLAUDE.md", CLAUDE / "settings.json", CLAUDE / "skills"),
     "antigravity": (AGY / "AGENTS.md", AGY / "hooks.json", SHARED),
 }
-EVENTS = {"codex": ("PostModelRequest", "Stop", "Interrupt"),
+EVENTS = {"codex": ("PostModelRequest", "PostCompact", "Stop", "Interrupt"),
           "claude": ("Stop", "StopFailure", "Interrupt"), "antigravity": ("Stop",)}
 TAG = "ai-harness-managed"
 START, END = f"<!-- {TAG} -->", f"<!-- /{TAG} -->"
@@ -61,6 +61,10 @@ def rules(old, active, metrics):
     helper = shlex.join([sys.executable, str(ROOT / "scripts/knowledge.py")])
     body = (f"Use AI Harness skills (aih-*) when relevant. Your private data root is {DATA}. "
             f"Catalog command: {helper}. Use only files relevant to the task. "
+            "Read known ranges directly. Use rg -l for file lists and rg -c for matching line counts "
+            "when available. Extract relevant fields from structured data. Analyze large logs locally "
+            "and return findings, failures and artifact paths. Reuse unchanged context. Expand reads "
+            "whenever needed for correctness and verification. "
             "Use context/PROFILE.md and GOALS.md for personal context, CV.md only for career work. "
             "Engineering: PROJECTS.md and DECISIONS.md. Learning: LEARNING.md and actual progress. "
             "Research: RESEARCH.md and primary sources. Prefer live evidence over profile snapshots. "

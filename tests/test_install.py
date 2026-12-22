@@ -55,6 +55,16 @@ class InstallTest(unittest.TestCase):
         settings.write_text(json.dumps(old))
         self.setup_cli("--clients", "codex", "claude", "antigravity", "--metrics", "local")
         first = settings.read_bytes()
+        self.assertIn("rg -l", (self.codex / "AGENTS.md").read_text())
+        self.assertNotIn("PostCompact", json.loads(first)["hooks"])
+        codex = self.codex / "hooks.json"
+        handlers = json.loads(codex.read_text())["hooks"]
+        for name in ("PostModelRequest", "PostCompact"):
+            command = handlers[name][-1]["hooks"][0]["command"]
+            event = dict(hook_event_name=name, session_id="s", turn_id="t", text="DO_NOT_STORE",
+                         token_usage=dict(input_tokens=30, cached_input_tokens=21, output_tokens=5))
+            subprocess.run(["sh", "-c", command], input=json.dumps(event), check=True,
+                           env=self.env, cwd=self.home, capture_output=True, text=True)
         self.setup_cli()
         self.assertEqual(first, settings.read_bytes())
         self.assertEqual(len(list((self.claude / "skills").glob("aih-*"))), 12)
@@ -72,7 +82,12 @@ class InstallTest(unittest.TestCase):
         rows = [p.read_text() for p in (self.data / "events").glob("*.json")]
         self.assertEqual(len(rows), 3)
         self.assertNotIn("DO_NOT_STORE", "".join(rows))
+        turn = next(r for r in map(json.loads, rows) if r["kind"] == "turn")
+        self.assertFalse(list((self.data / "pending").iterdir()))
+        self.assertEqual(turn["compaction_count"], 1)
+        self.assertEqual(turn["cached_input_tokens"], 21)
         self.setup_cli("--metrics", "off")
+        self.assertNotIn("PostCompact", codex.read_text())
         self.assertEqual(json.loads(settings.read_text()), old)
         self.assertNotIn("scripts/metrics.py", (self.claude / "CLAUDE.md").read_text())
         self.setup_cli("--clients", "claude")
