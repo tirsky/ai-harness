@@ -4,25 +4,23 @@
 
 Keep the same working notes and reusable skills when switching between Codex, Claude Code and Antigravity. Your private notes live outside this checkout. You can use all 12 skills without a database, third-party Python packages, a GitHub login for the runtime or an always-on server.
 
-**Preview 0.2.0** · macOS and Linux · Python 3.11+ · Metrics off by default
+**[v0.2.0-preview](https://github.com/tirsky/ai-harness/releases/tag/v0.2.0-preview)** · macOS and Linux · Python 3.11+ · Metrics off by default
 
-## Try it
+## Quick start
 
-Copy this repository’s HTTPS URL from **Code**. To clone and install all three clients in one step, replace the placeholder below.
-
-```bash
-git clone REPOSITORY_URL ai-harness && python3 ai-harness/install.py --clients codex claude antigravity
-```
-
-Alternatively, from inside an existing clone, preview and install for just one client.
+Clone the repository and preview the changes to your user settings. The following commands set up all three clients. To install just one, keep only its name after `--clients` in both commands.
 
 ```bash
-python3 install.py --clients claude --dry-run
-python3 install.py --clients claude
+git clone https://github.com/tirsky/ai-harness.git
+cd ai-harness
+python3 install.py --clients codex claude antigravity --dry-run
+python3 install.py --clients codex claude antigravity
 python3 install.py --doctor
 ```
 
-To select all three, use `python3 install.py --clients codex claude antigravity`. The list replaces your previous selection. The first run defaults to Codex. Start a fresh agent session and try these prompts.
+An explicit client list replaces the previous selection. Without `--clients`, the first install defaults to Codex and subsequent runs keep your selection.
+
+Start a fresh agent session and try these prompts.
 
 > Use aih-save-useful to remember that the demo catalogue uses ISBN as a stable book identifier.
 
