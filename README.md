@@ -107,6 +107,13 @@ To automate the review, copy [scripts/metrics.py](scripts/metrics.py) to the sam
 
 Optional repository variables AIH_PROJECT (OWNER/PROJECT) and AIH_WORKFLOW (default ci.yml) select one readable project's main commits, closed PRs and CI. Use a workflow readable by the job token. Without AIH_PROJECT no project metadata is collected. Zero counts without coverage do not prove inactivity. Last 15 days of metadata are refreshed in daily JSONL files. Old local events remain readable. To migrate a 0.1 mirror, copy reviewed events to metrics and install the updated workflow.
 
+## Offline evaluation
+
+Run `python3 evals/trajectory/bench.py demo --html /tmp/ai-harness-demo.html`
+from this checkout with a fresh output filename. The [benchmark guide](evals/trajectory/BENCHMARK.md)
+covers controlled runs, human grading and paired comparisons. The demo uses
+synthetic data, requires no account and leaves installed clients untouched.
+
 ## Maintenance
 
 ```bash

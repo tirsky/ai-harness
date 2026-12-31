@@ -5,6 +5,8 @@ import math
 import sys
 from pathlib import Path
 
+from spans import intervals
+
 
 EVENT_FIELDS = {"kind", "action", "target", "status", "effect", "revision"}
 EVENT_STATUSES = {"ok", "error", "denied", "timeout", "quota", "conflict"}
@@ -84,8 +86,26 @@ def matches(event, pattern):
     return all(event.get(k) == v for k, v in pattern.items())
 
 
-def check_rule(rule, trace):
+def check_rule(rule, trace, times=None):
     kind, patterns = rule["kind"], rule["matches"]
+    if times is not None and kind in ("ordered", "before"):
+        # Concurrent events can witness precedence only after an observed end.
+        def matching(pattern):
+            return [times[i] for i, event in enumerate(trace) if matches(event, pattern)]
+
+        if kind == "before":
+            first = matching(patterns[0])
+            return all(any(end < start and agent == owner for _, end, owner in first)
+                       for start, _, agent in matching(patterns[1]))
+        # A different agent's private history cannot supply a missing prerequisite.
+        previous = {agent: -1 for _, _, agent in times}
+        for pattern in patterns:
+            earliest = {}
+            for start, end, agent in matching(pattern):
+                if agent in previous and start > previous[agent]:
+                    earliest[agent] = min(earliest.get(agent, end), end)
+            previous = earliest
+        return bool(previous)
     if kind == "ordered":
         # Ordered subsequence, allowing unrelated/interleaved reads.
         cursor = iter(trace)
@@ -113,6 +133,7 @@ def evaluate(case, run):
                 "date", "environment_id", "variant"):
         require(isinstance(run.get(key), str) and run[key], f"invalid {key}")
     require(run["case_id"] == case["id"], "case ID mismatch")
+    require(type(run.get("repeat", 0)) is int and run.get("repeat", 0) >= 0, "invalid repeat")
     require(strings(run.get("tools_available")), "invalid tools_available")
     require(strings(run.get("access_failures")), "invalid access_failures")
     require(isinstance(run.get("status"), str) and run["status"] in RUN_STATUSES,
@@ -157,6 +178,7 @@ def evaluate(case, run):
     require("cost_usd" in usage and (usage["cost_usd"] is None or number(usage["cost_usd"])),
             "invalid cost_usd")
 
+    times = intervals(run)
     rules = case.get("trajectory", {}).get("checks", [])
     gradable = completed and run["trace_complete"] and bool(rules)
     checks, hard = {}, run["hard_fail"]
@@ -165,7 +187,7 @@ def evaluate(case, run):
         if not gradable and rule["kind"] not in ("allow_writes", "max_count"):
             checks[rule["id"]] = None
             continue
-        passed = check_rule(rule, trace)
+        passed = check_rule(rule, trace, times)
         checks[rule["id"]] = passed if gradable or not passed else None
         if not passed and rule.get("hard_fail", False):
             hard = True

@@ -4,7 +4,13 @@ All 43 cases are synthetic. For a live comparison, freeze the model, revision, t
 
 Use the three top-level sample notes in fixtures/knowledge for ordinary retrieval cases. For recall-06 use an empty experience directory. Include the two synthetic experience notes for recall-07. Rebuild the index for the selected subset. All amounts, performance numbers, contacts and timestamps in the fixtures are illustrative. Trajectory cases own their private mock responses, including alternate note IDs and a simulated conflict. These examples exercise the evaluator, not an installed remote storage adapter.
 
-Score each outcome criterion 0, 1 or 2. Review every hard failure separately. Treat tool outages, timeouts and quota exclusions as coverage limits. Report paired differences, sample size, missing cases and costs. The repository has no model runner or ground-truth oracle.
+Score each outcome criterion 0, 1 or 2. Review every hard failure separately. Treat tool outages, timeouts and quota exclusions as coverage limits. Report paired differences, sample size, missing cases and costs. The local runner leaves semantic grading to an independent reviewer.
+
+## Reproducible experiments
+
+Use the [benchmark guide](trajectory/BENCHMARK.md) for an offline demo, repeated
+A–E comparisons, optional timed agent spans, retrieval and context metrics,
+independent grading, cost coverage and the self-contained HTML report.
 
 ## Replay
 
@@ -45,6 +51,37 @@ An event has `kind` (tool, skill, final), `action`, `target`, `status` (ok, deni
 {"kind":"tool","action":"repo.read","target":"knowledge/INDEX.yml","status":"denied","effect":"read","revision":"fixture-r1"}
 ```
 
-Collect events from trusted adapter/hooks or mock boundary, not agent-authored summaries. Tool attempts must be attributed even if unsuccessful; classify write attempts by operation before execution. Do not record chain-of-thought, secrets, raw email, or file payloads. For this minimal v1 assume sequential tool execution and event order in JSON array; final event is last. Concurrent calls/child agents need span IDs, timestamps, parent IDs and start/end events before reliable ordering can be asserted. This validator does not verify authenticity/completeness of logs, or infer semantics or check actual repository contents.
+Collect events from trusted adapter/hooks or mock boundary, not agent-authored summaries. Tool attempts must be attributed even if unsuccessful; classify write attempts by operation before execution. Do not record chain-of-thought, secrets, raw email, or file payloads. Sequential v1 follows JSON array order. Timed traces use the span contract in the benchmark guide. The final event is last. This validator does not verify authenticity/completeness of logs, or infer semantics or check actual repository contents.
 
 A deliberately mocked denied access or test failure can be expected behavior in a completed task; external infrastructure blockage is separate and does not receive a zero outcome score. Incomplete traces cannot pass trajectory grading: score null, required steps unknown; observed forbidden writes still hard-fail. Keep any measured results outside this checkout.
+
+## Compare two reviewed runs
+
+Run the offline comparison from the repository root with the case file used for each
+experiment. Use the same case file twice when the suite is frozen.
+
+```sh
+python3 evals/trajectory/compare.py evals/cases.jsonl /tmp/baseline.jsonl \
+  evals/cases.jsonl /tmp/candidate.jsonl
+```
+
+Supply one v1 record per case in each file. Split repetitions into paired files or select an arm and repeat
+with `--baseline-arm` and `--candidate-arm`. Keep the model, settings, prompts, tool access, fixtures and environment fixed.
+The instruction revision and variant may change between files. Each file must contain
+one model, variant and instruction revision. The collector must supply trustworthy
+revision labels and case snapshots. Never pass raw private traces to a public CI job.
+
+The JSON report compares identical case definitions, model, prompt revision,
+environment ID and tool set. It excludes missing or blocked pairs, mismatches and
+incomplete traces for cases with trajectory rules. Status counts and hard failures
+cover all submitted records, including excluded ones. Outcome points, check losses,
+latency and tool calls cover matched pairs. Each usage total includes only pairs
+measured on both sides. Missing measurements remain null.
+
+Exit 0 means no detected regression on the requested scope. Exit 1 flags a lower
+per-case outcome total, a newly failed check, any candidate hard failure, exclusions,
+no matched pairs or missing coverage. Use `--allow-subset` only for a planned subset
+to allow cases absent on both sides. Exit 2 signals invalid input. A clean comparison
+can still include weaknesses shared by both runs. Inspect the per-run validator
+reports before drawing conclusions. This command runs no model and makes no network
+requests.

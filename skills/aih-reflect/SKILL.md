@@ -17,6 +17,15 @@ Explicit `/aih-reflect [task or experiment]` or a clear request to extract lesso
 4. Show the proposed lesson(s), evidence status and limitations. `/aih-reflect` is a preview, not write authorization. Save only after explicit approval of the draft or an explicit `/aih-reflect save` request with sufficient evidence and clearly identified scope.
 5. On authorized save, follow `skills/aih-save-useful/SKILL.md` for semantic deduplication, metadata, conflict checks and verification. Report local saves separately from optional workspace sync. Keep notes in `knowledge/experience/`; preserve differing conditions and contradictory observations rather than overwriting them. Do not modify policies, Skills, evals or unrelated files.
 
+## Failure evidence
+
+When a lesson concerns a failure, capture its category, context, root cause,
+consequence, prevention and evidence within the existing body sections.
+Label an unverified cause as a hypothesis. Deduplicate by evidence reference
+and keep a recurrence count across distinct observations, preserving contrary
+evidence. Use opaque observation and session IDs. Only prepare a structured
+export on request, after review. Do not save any extra file automatically.
+
 ## Output
 
 Return what happened, the reusable lesson, where it applies, evidence/limitations, and whether a note was drafted, saved, deduplicated or skipped. Report actual validation and commit status when saved.
