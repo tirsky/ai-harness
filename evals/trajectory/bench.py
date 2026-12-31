@@ -6,10 +6,16 @@ import os
 import sys
 from pathlib import Path
 
-from dashboard import render
-from insights import failure_review, report
-from runner import HERE, ROOT, attempt, plan, reviewed
-from validate import index_cases, load_jsonl, require
+if __package__:
+    from .dashboard import render
+    from .insights import failure_review, report
+    from .runner import HERE, ROOT, attempt, plan, reviewed
+    from .validate import index_cases, load_jsonl, require
+else:
+    from dashboard import render
+    from insights import failure_review, report
+    from runner import HERE, ROOT, attempt, plan, reviewed
+    from validate import index_cases, load_jsonl, require
 
 
 def save(path, chunks):

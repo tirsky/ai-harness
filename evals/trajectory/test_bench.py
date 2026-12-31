@@ -215,6 +215,26 @@ class InsightsTests(unittest.TestCase):
         for forbidden in ("private message", "<script", "https://"):
             self.assertNotIn(forbidden, html)
 
+    def test_script_and_module_entry_points_agree(self):
+        cases = "evals/cases.jsonl"
+        with tempfile.TemporaryDirectory() as tmp:
+            sample = Path(tmp) / "sample.jsonl"
+            sample.write_text(json.dumps(RUNS["traj-01-good"]) + "\n", encoding="utf-8")
+            for name, args, code in (
+                ("validate", [cases, "evals/trajectory/synthetic_runs.jsonl"], 1),
+                ("bench", ["demo"], 0),
+                ("compare", [cases, sample, cases, sample, "--allow-subset"], 0),
+            ):
+                with self.subTest(name=name):
+                    results = []
+                    for cmd in ([str(HERE / f"{name}.py")], ["-m", f"evals.trajectory.{name}"]):
+                        proc = subprocess.run([sys.executable, *cmd, *args], cwd=ROOT,
+                                              text=True, capture_output=True)
+                        self.assertEqual(proc.returncode, code, proc.stderr)
+                        self.assertTrue(proc.stdout, proc.stderr)
+                        results.append(proc.stdout)
+                    self.assertEqual(*results)
+
     def test_cli_requires_explicit_context(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "raw"

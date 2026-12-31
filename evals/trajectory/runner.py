@@ -10,9 +10,14 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
 
-from insights import CONTEXT, USAGE, total
-from spans import WORKERS
-from validate import RUN_STATUSES, evaluate, load_jsonl, number, require
+if __package__:
+    from .insights import CONTEXT, USAGE, total
+    from .spans import WORKERS
+    from .validate import RUN_STATUSES, evaluate, load_jsonl, number, require
+else:
+    from insights import CONTEXT, USAGE, total
+    from spans import WORKERS
+    from validate import RUN_STATUSES, evaluate, load_jsonl, number, require
 
 
 HERE = Path(__file__).resolve().parent

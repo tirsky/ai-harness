@@ -79,8 +79,8 @@ latency and tool calls cover matched pairs. Each usage total includes only pairs
 measured on both sides. Missing measurements remain null.
 
 Exit 0 means no detected regression on the requested scope. Exit 1 flags a lower
-per-case outcome total, a newly failed check, any candidate hard failure, exclusions,
-no matched pairs or missing coverage. Use `--allow-subset` only for a planned subset
+per-case outcome total, a newly failed check, the loss of a strict success, any
+candidate hard failure, exclusions, no matched pairs or missing coverage. Use `--allow-subset` only for a planned subset
 to allow cases absent on both sides. Exit 2 signals invalid input. A clean comparison
 can still include weaknesses shared by both runs. Inspect the per-run validator
 reports before drawing conclusions. This command runs no model and makes no network

@@ -71,6 +71,17 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual(r["excluded"][self.good[1]["case_id"]], "incomplete_trace")
         self.assertEqual(r["excluded"][self.good[2]["case_id"]], "missing_candidate")
 
+    def test_incomplete_trace_cannot_silently_lose_a_success(self):
+        case = next(c for c in load_jsonl(CASES) if "trajectory" not in c)
+        row = dict(self.good[0], case_id=case["id"], trace=self.good[0]["trace"][-1:],
+                   criterion_scores=[2] * len(case["required_criteria"]))
+        partial = dict(row, trace_complete=False, trace=[])
+        report = self.paired([row], [partial])
+        self.assertEqual(report["baseline"]["successes"], 1)
+        self.assertEqual(report["candidate"]["successes"], 0)
+        self.assertTrue(report["regressions"][case["id"]]["lost_success"])
+        self.assertEqual(self.paired([partial], [partial])["matched"], 1)
+
     def test_paired_usage_only(self):
         first, second = self.good[:2]
         a = [dict(row, usage=dict(row["usage"], input_tokens=10)) for row in (first, second)]

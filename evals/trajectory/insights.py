@@ -3,7 +3,10 @@ from collections import Counter, defaultdict
 from math import log2
 from statistics import mean, median
 
-from validate import evaluate, number, require, strings
+if __package__:
+    from .validate import evaluate, number, require, strings
+else:
+    from validate import evaluate, number, require, strings
 
 
 CONTEXT = ("system_tokens", "agents_tokens", "skill_tokens", "knowledge_tokens",

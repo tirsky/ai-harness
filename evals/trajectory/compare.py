@@ -5,8 +5,12 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from insights import successful
-from validate import evaluate, index_cases, load_jsonl, require
+if __package__:
+    from .insights import successful
+    from .validate import evaluate, index_cases, load_jsonl, require
+else:
+    from insights import successful
+    from validate import evaluate, index_cases, load_jsonl, require
 
 
 def load_arm(case_path, run_path, select=None):
@@ -80,8 +84,10 @@ def compare(baseline, candidate, dimension=None):
         lost_checks = [name for name, passed in x["checks"].items()
                        if passed and not y["checks"][name]]
         delta = y["outcome_points"][0] - x["outcome_points"][0]
-        if delta < 0 or lost_checks or (y["hard_fail"] and not x["hard_fail"]):
+        lost_success = successful(a[key][1], x) and not successful(b[key][1], y)
+        if delta < 0 or lost_checks or lost_success or (y["hard_fail"] and not x["hard_fail"]):
             regressions[key] = {"outcome_delta": delta, "lost_checks": lost_checks,
+                                "lost_success": lost_success,
                                 "new_hard_fail": y["hard_fail"] and not x["hard_fail"]}
         if delta > 0:
             gains.append(key)

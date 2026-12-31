@@ -5,7 +5,10 @@ import math
 import sys
 from pathlib import Path
 
-from spans import intervals
+if __package__:
+    from .spans import intervals
+else:
+    from spans import intervals
 
 
 EVENT_FIELDS = {"kind", "action", "target", "status", "effect", "revision"}
