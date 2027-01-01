@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Compare agent runs with offline benchmarks, paired regression checks and HTML reports.
+- Flag lost successes when a candidate trace is incomplete.
+- Generate release links, evaluation counts, skill links, installation commands and hook lists in both READMEs.
+
 ## v0.2.0-preview
 
 - Restore task routing, structured note metadata, read-only readiness checks and an indexed local catalog.

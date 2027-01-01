@@ -1,0 +1,52 @@
+name: Sync README files
+on:
+  push:
+    branches: [main]
+  release:
+    types: [published, edited, released, unpublished, deleted]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: readme-sync
+  cancel-in-progress: false
+
+jobs:
+  propose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Read published releases including previews
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | @json' > "$RUNNER_TEMP/releases.jsonl"
+          jq -s '.' "$RUNNER_TEMP/releases.jsonl" > "$RUNNER_TEMP/releases.json"
+      - name: Regenerate and verify both languages
+        run: |
+          python -m scripts.readme --releases "$RUNNER_TEMP/releases.json" --write
+          python -m scripts.readme --releases "$RUNNER_TEMP/releases.json"
+          python -m unittest discover -s tests -p test_readme.py -v
+          git diff --check
+      - uses: peter-evans/create-pull-request@e5b5aa8e18f676760a46ca8f5678522165749f77 # v8.1.5
+        with:
+          base: main
+          branch: bot/readme-sync
+          add-paths: |
+            README.md
+            README.ru.md
+          commit-message: Sync generated README sections
+          title: Update English and Russian README files
+          body: |
+            Refresh release links, skills, evaluation counts, commands and hooks from main.
+            Review the generated sections in both languages before merging.
