@@ -2,13 +2,23 @@
 
 [English](README.md) · [Проверка поведения](evals/README.md) · [Обработка данных](SECURITY.md)
 
-Общие заметки и 12 навыков для Codex, Claude Code и Antigravity. Например, можно сохранить принятое решение в Claude Code и найти его в Codex. Личные данные хранятся отдельно от исходного кода. Для локальной работы достаточно Python 3.11+ и выбранного клиента. Сервер и дополнительные Python-пакеты не нужны.
+Сохрани решение в Claude Code и найди его в Codex или Antigravity. Все три клиента используют общие навыки и заметки. Личные данные хранятся отдельно от исходного кода.
 
-**[v0.2.0-preview](https://github.com/tirsky/ai-harness/releases/tag/v0.2.0-preview)** · macOS и Linux · Метрики по умолчанию выключены
+macOS и Linux · Python 3.11+ · Метрики по умолчанию выключены
+
+<!-- aih:status -->
+
+**Последний релиз** · [v0.2.0-preview](https://github.com/tirsky/ai-harness/releases/tag/v0.2.0-preview)
+
+**Ветка `main`** · [Навыки — 12](skills/) · [Сценарии проверки — 43](evals/README.md) · [Локальные эксперименты](evals/trajectory/BENCHMARK.md)
+
+<!-- /aih:status -->
 
 ## Установка
 
-Клонируй репозиторий и проверь, как изменятся пользовательские настройки. Эти команды подключают все три клиента. Для установки одного оставь только его имя после `--clients` в обеих командах.
+Эти команды устанавливают версию из `main`. Для одного клиента оставь только его имя после `--clients` в обеих командах. Сначала проверь изменения через `--dry-run`.
+
+<!-- aih:install -->
 
 ```bash
 git clone https://github.com/tirsky/ai-harness.git
@@ -17,6 +27,8 @@ python3 install.py --clients codex claude antigravity --dry-run
 python3 install.py --clients codex claude antigravity
 python3 install.py --doctor
 ```
+
+<!-- /aih:install -->
 
 Явный список клиентов заменяет предыдущий выбор. Без `--clients` при первой установке подключается Codex, а при повторной сохраняются выбранные клиенты.
 
@@ -30,11 +42,17 @@ python3 install.py --doctor
 
 ## Интеграции
 
+<!-- aih:clients -->
+
 | Клиент | Инструкции | Навыки | События при включённых метриках |
 |---|---|---|---|
-| Codex | AGENTS.md или активный AGENTS.override.md в CODEX_HOME | ~/.agents/skills | Завершения, прерывания и доступные счётчики запросов |
-| Claude Code | ~/.claude/CLAUDE.md | ~/.claude/skills | Stop, StopFailure, Interrupt |
-| Antigravity | ~/.gemini/config/AGENTS.md | ~/.agents/skills | Окончательная остановка основной сессии |
+| Codex | `$CODEX_HOME/AGENTS.md` / `AGENTS.override.md` | `~/.agents/skills` | `PostModelRequest`, `PostCompact`, `Stop`, `Interrupt` |
+| Claude Code | `~/.claude/CLAUDE.md` | `~/.claude/skills` | `Stop`, `StopFailure`, `Interrupt` |
+| Antigravity | `~/.gemini/config/AGENTS.md` | `~/.agents/skills` | `Stop` |
+
+<!-- /aih:clients -->
+
+В Antigravity учитывается только `Stop` основной сессии после полной остановки.
 
 Установщик создаёт символические ссылки. Оставь каталог с кодом на месте. У Codex и Antigravity общая директория навыков, поэтому навыки могут появиться в обоих клиентах даже при выборе одного. Инструкции и хуки подключаются отдельно. При конфликте имён, ссылках вместо файлов настроек или некорректном JSON установка останавливается.
 
@@ -44,12 +62,16 @@ python3 install.py --doctor
 
 Папка пользователя по умолчанию — `~/.local/share/ai-harness`. Для другого места задай один и тот же абсолютный путь вне проекта через `AI_HARNESS_HOME` для установщика и клиентов. В `context/` создаются только отсутствующие шаблоны, в `knowledge/` лежат заметки, в `events/` и `pending/` могут появиться счётчики. [Пример профиля](examples/PROFILE.md) вымышленный и автоматически не копируется.
 
+<!-- aih:skills -->
+
 | Задача | Навыки |
 |---|---|
-| Найти или сохранить опыт | aih-save-useful, aih-recall, aih-reflect |
-| Проверить решение | aih-technical-audit, aih-decision-review, aih-improve-harness |
-| Оценить исследование | aih-research, aih-scientific-review, aih-science-communication |
-| Учиться и планировать | aih-active-recall, aih-job-analysis, aih-actionable-digest |
+| Найти или сохранить опыт | [aih-save-useful](skills/aih-save-useful/SKILL.md), [aih-recall](skills/aih-recall/SKILL.md), [aih-reflect](skills/aih-reflect/SKILL.md) |
+| Проверить решение | [aih-technical-audit](skills/aih-technical-audit/SKILL.md), [aih-decision-review](skills/aih-decision-review/SKILL.md), [aih-improve-harness](skills/aih-improve-harness/SKILL.md) |
+| Оценить исследование | [aih-research](skills/aih-research/SKILL.md), [aih-scientific-review](skills/aih-scientific-review/SKILL.md), [aih-science-communication](skills/aih-science-communication/SKILL.md) |
+| Учиться и планировать | [aih-active-recall](skills/aih-active-recall/SKILL.md), [aih-job-analysis](skills/aih-job-analysis/SKILL.md), [aih-actionable-digest](skills/aih-actionable-digest/SKILL.md) |
+
+<!-- /aih:skills -->
 
 Собственные навыки добавляй под другими именами в пользовательские каталоги клиента. Навык улучшения оценивает готовность к обсуждению изменений и не меняет правила агента.
 
@@ -98,10 +120,14 @@ python3 scripts/metrics.py flush
 
 ## Локальные эксперименты
 
-Из корня репозитория запустите `python3 evals/trajectory/bench.py demo --html /tmp/ai-harness-demo.html`.
-Выберите свободное имя файла. [Руководство](evals/trajectory/BENCHMARK.md)
-описывает повторные запуски, независимую оценку ответов и парное сравнение.
-Демо работает на синтетических данных без учётной записи и не меняет настройки клиентов.
+Сравни два набора синтетических запусков и посмотри в HTML-отчёте, какие проверки перестали проходить. Демо работает без API-ключей и не меняет настройки клиентов.
+
+```bash
+work=$(mktemp -d)
+python3 evals/trajectory/bench.py demo --html "$work/report.html" > "$work/report.json"
+```
+
+В [руководстве](evals/trajectory/BENCHMARK.md) описаны варианты A–E, парное сравнение и оценка ответов. Демо показывает работу проверок. Для выводов о качестве модели нужны реальные запуски.
 
 ## Обновление и отключение
 

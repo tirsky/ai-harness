@@ -2,13 +2,23 @@
 
 [Русский](README.ru.md) · [Evaluation cases](evals/README.md) · [Data handling](SECURITY.md)
 
-Keep the same working notes and reusable skills when switching between Codex, Claude Code and Antigravity. Your private notes live outside this checkout. You can use all 12 skills without a database, third-party Python packages, a GitHub login for the runtime or an always-on server.
+Save a decision in Claude Code and retrieve it in Codex or Antigravity. The clients share skills and notes. Your private notes stay outside this checkout.
 
-**[v0.2.0-preview](https://github.com/tirsky/ai-harness/releases/tag/v0.2.0-preview)** · macOS and Linux · Python 3.11+ · Metrics off by default
+macOS and Linux · Python 3.11+ · Metrics off by default
+
+<!-- aih:status -->
+
+**Latest release** · [v0.2.0-preview](https://github.com/tirsky/ai-harness/releases/tag/v0.2.0-preview)
+
+**`main`** · [12 skills](skills/) · [43 evaluation cases](evals/README.md) · [Offline benchmarks](evals/trajectory/BENCHMARK.md)
+
+<!-- /aih:status -->
 
 ## Quick start
 
-Clone the repository and preview the changes to your user settings. The following commands set up all three clients. To install just one, keep only its name after `--clients` in both commands.
+These commands install from `main`. To install just one client, keep only its name after `--clients` in both commands. Review the `--dry-run` output before installing.
+
+<!-- aih:install -->
 
 ```bash
 git clone https://github.com/tirsky/ai-harness.git
@@ -17,6 +27,8 @@ python3 install.py --clients codex claude antigravity --dry-run
 python3 install.py --clients codex claude antigravity
 python3 install.py --doctor
 ```
+
+<!-- /aih:install -->
 
 An explicit client list replaces the previous selection. Without `--clients`, the first install defaults to Codex and subsequent runs keep your selection.
 
@@ -30,11 +42,17 @@ Only the first action requests a write. If your client cannot read or write outs
 
 ## How it works
 
+<!-- aih:clients -->
+
 | Client | User instructions | Skills | Optional observed events |
 |---|---|---|---|
-| Codex | Active AGENTS.md or AGENTS.override.md in CODEX_HOME | ~/.agents/skills | Stops, interruptions and request counters when available |
-| Claude Code | ~/.claude/CLAUDE.md | ~/.claude/skills | Stop, StopFailure, Interrupt |
-| Antigravity | ~/.gemini/config/AGENTS.md | ~/.agents/skills | Fully idle top-level Stop |
+| Codex | `$CODEX_HOME/AGENTS.md` / `AGENTS.override.md` | `~/.agents/skills` | `PostModelRequest`, `PostCompact`, `Stop`, `Interrupt` |
+| Claude Code | `~/.claude/CLAUDE.md` | `~/.claude/skills` | `Stop`, `StopFailure`, `Interrupt` |
+| Antigravity | `~/.gemini/config/AGENTS.md` | `~/.agents/skills` | `Stop` |
+
+<!-- /aih:clients -->
+
+Antigravity only counts a fully idle top-level `Stop`.
 
 Skills are symlinks into this checkout. Keep it in place. Codex and Antigravity share one discovery directory, so installing either can make the skills visible to both. The selection controls instructions and hooks independently. Existing unrelated settings are preserved. Conflicting skill names, symlinked settings or invalid JSON cause setup to stop. Use strict JSON for settings edited by the installer.
 
@@ -55,12 +73,16 @@ Add your own user skills in the client’s normal skill directory under differen
 
 ## Skills
 
+<!-- aih:skills -->
+
 | Goal | Skills |
 |---|---|
-| Capture or find a lesson | aih-save-useful, aih-recall, aih-reflect |
-| Evaluate work | aih-technical-audit, aih-decision-review, aih-improve-harness |
-| Review evidence | aih-research, aih-scientific-review, aih-science-communication |
-| Learn or plan | aih-active-recall, aih-job-analysis, aih-actionable-digest |
+| Capture or find a lesson | [aih-save-useful](skills/aih-save-useful/SKILL.md), [aih-recall](skills/aih-recall/SKILL.md), [aih-reflect](skills/aih-reflect/SKILL.md) |
+| Evaluate work | [aih-technical-audit](skills/aih-technical-audit/SKILL.md), [aih-decision-review](skills/aih-decision-review/SKILL.md), [aih-improve-harness](skills/aih-improve-harness/SKILL.md) |
+| Review evidence | [aih-research](skills/aih-research/SKILL.md), [aih-scientific-review](skills/aih-scientific-review/SKILL.md), [aih-science-communication](skills/aih-science-communication/SKILL.md) |
+| Learn or plan | [aih-active-recall](skills/aih-active-recall/SKILL.md), [aih-job-analysis](skills/aih-job-analysis/SKILL.md), [aih-actionable-digest](skills/aih-actionable-digest/SKILL.md) |
+
+<!-- /aih:skills -->
 
 These are instructions. An agent can miss them. The improvement skill checks readiness for human review. It never rewrites your configuration.
 
@@ -109,10 +131,14 @@ Optional repository variables AIH_PROJECT (OWNER/PROJECT) and AIH_WORKFLOW (defa
 
 ## Offline evaluation
 
-Run `python3 evals/trajectory/bench.py demo --html /tmp/ai-harness-demo.html`
-from this checkout with a fresh output filename. The [benchmark guide](evals/trajectory/BENCHMARK.md)
-covers controlled runs, human grading and paired comparisons. The demo uses
-synthetic data, requires no account and leaves installed clients untouched.
+Compare two sets of synthetic runs and see which checks regressed in the HTML report. The demo needs no API keys and leaves client settings untouched.
+
+```bash
+work=$(mktemp -d)
+python3 evals/trajectory/bench.py demo --html "$work/report.html" > "$work/report.json"
+```
+
+The [benchmark guide](evals/trajectory/BENCHMARK.md) covers variants A–E, paired comparisons and human grading. The demo illustrates the checks. Measuring model performance requires real runs.
 
 ## Maintenance
 
